@@ -130,11 +130,11 @@
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
 		\midrule
 		Portal lento que bloquea el registro de lotes & \guia{El problema persiste porque se siguen compartiendo los recursos para los diferentes procesos} & \guia{Se resolvería con un servicio de consulta con una copia aislada en caso de colpasos seguir mostrando la información} & \guia{Resuelve el problema moviendo el portal y la base de lectura en otro host} & \guia{Se podría resolver haciendo que el portal lea una copia alimentada por las colas que llegan} \\
-		Servicio de certificados que tarda 30 s & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Cortes de internet de 10 a 40 min & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Actualizar sin detener el sistema & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Equipo de 4 desarrolladores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Costo de operación con 3 servidores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Servicio de certificados que tarda 30 s & \guia{Se persiste con el problema porque la llamada directa retiene los procesos PHP} & \guia{Permanece igual porque el servicio de pago espera al adaptador} & \guia{Seguiría con problema porque una cadena de llamada seguiría esperando los 30 s} & \guia{Mejoraría haciendo que por ejemplo un trabajor espere fuera del pago} \\
+		Cortes de internet de 10 a 40 min & \guia{Persiste el problema porque el portal queda inaccesible} & \guia{Persistiría el problema porque el centro pierde los accesos a los servicios remotos} & \guia{Persiste el problema porque REST falla sin los enlaces} & \guia{Resolvería el problema usando por ejemplo una cola local durable} \\
+		Actualizar sin detener el sistema & \guia{Persiste el problema porque los módulos se despliegan juntos en una sola instancia} & \guia{Puede resolver el problema porque puede desplegar versiones por servicio} & \guia{Podría resolver el problema porque dos instancias permitirían drenar una por vez} & \guia{Se rotaria el consumior y en la cola se retiene los pendientes} \\
+		Equipo de 4 desarrolladores & \guia{Mantiene el problema porque se conserva PHP y una sola aplicación} & \guia{Empeoraría porque se debe de versionar los contratos entre los servicios} & \guia{Empeora porque se debe de rastrear fallos entre los procesos si se separa las funciones} & \guia{Empeora porque hay que vigilar los retrasos y duplicados en las colas} \\
+		Costo de operación con 3 servidores & \guia{Persiste porque sigue cabiendo en uno} & \guia{Empeora porque los servicios y copias de las lectura consumen más memoria} & \guia{Empeora porque las réplicas y bases independientes compiten por los 3 host} & \guia{Empeora por lo que el bróker requeriría disco y vigilancia adicional} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -142,13 +142,13 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} \guia{...}
+	\textbf{Opción elegida (o combinación):} \guia{Usaría una arquitectura híbrida combinando monolítico modular con servicios independientes y comunicación asíncrona mediante colas de mensajes los cuales permitirían solucionar los problemas actuales sin introducir una complejidad excesiva}
 	\vspace{0.8cm}
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{...}
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{Utilizar SOA resuelve solo 2 problematicas mientras que en las otras mantiene la problematica como por ejemplo con llamadas directas exige mantener los contratos entre cuatro desarrolladores y conserva la espera de 30 s, usar REST no cubre los cortes de 40 min y añade procesos en solo tres servidores}
 	\vspace{1.6cm}
 
-	\textbf{Qué pierdo al elegir esta opción:} \guia{...}
+	\textbf{Qué pierdo al elegir esta opción:} \guia{Perdería parte de la indepenencia de despliegue y la escabalidad de las funciones que permanecen dentro del monolítico modular, además, la comunicación asíncrona introduce consistencia eventual lo que llevaría a los compradores a ver información desactualizada.}
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -156,20 +156,11 @@
 \inciso{b}{0,6/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
-	\guia{Reemplace el esqueleto por su diagrama. Use líneas continuas para comunicación sincrónica y discontinuas para asíncrona.}
 
 	\begin{center}
-		\begin{tikzpicture}[
-			comp/.style={draw=uteqBlue, fill=uteqBlue!6, rounded corners=2pt, minimum width=3cm, minimum height=0.9cm, align=center, font=\small},
-			sinc/.style={-{Stealth}, thick, uteqBlue},
-			asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
-			]
-			\node[comp] (c1) {Componente 1};
-			\node[comp, right=1.6cm of c1] (c2) {Componente 2};
-			\node[comp, below=1.2cm of c1] (c3) {Componente 3};
-			\draw[sinc] (c1) -- node[above, font=\scriptsize]{protocolo} (c2);
-			\draw[asinc] (c1) -- node[left, font=\scriptsize]{evento} (c3);
-		\end{tikzpicture}
+		\includegraphics[width=1\linewidth]{Diagrama de componentes y comunicación.png}
+            \small\textbf{Figura 1.}
+            Diagrama de componentes y comunicación
 	\end{center}
 \end{respuesta}
 
@@ -179,11 +170,11 @@
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
 		\midrule
-		Registro de lotes (acopio) & \guia{...} & \guia{...} \\
-		Control de calidad & \guia{...} & \guia{...} \\
-		Pago a productores & \guia{...} & \guia{...} \\
-		Certificado fitosanitario & \guia{...} & \guia{...} \\
-		Portal de compradores & \guia{...} & \guia{...} \\
+		Registro de lotes (acopio) & \guia{Junta} & \guia{En el monolito modular, con almacenamiento local en los cinco centros de acopio para continuar registrando lotes durante los cortes de internet de 10 a 40 minutos} \\
+		Control de calidad & \guia{Junta} & \guia{En el monolito modular, junto al registro de lotes y pagos, debido a la dependencia directa entre estas funciones} \\
+		Pago a productores & \guia{junta} & \guia{En el monolito modular, para mantener la consistencia transaccional entre la aprobación de calidad y el pago sin depender del servicio de certificados} \\
+		Certificado fitosanitario & \guia{Separada} & \guia{En un serevicio independiente comunicado mediante RabbitMQ evitando que los 30 seg de espera del servicio externo bloqueen los pagos} \\
+		Portal de compradores & \guia{Separada} & \guia{En un servicio independiente con su propia base de datos de lectura evitando que las consultas de compradores afecten al registro de los 3000 lotes diarios en temporada de cosecha.} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -199,10 +190,10 @@
 		\toprule
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
-		1. El centro de acopio registra un lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		2. Se solicita el certificado al servicio externo & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		3. Un comprador consulta el estado de su lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		4. Al aprobarse la calidad, se genera el pago & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		1. El centro de acopio registra un lote & \guia{Asíncrona (Sincronización diferida)} & \guia{SQLite local y REST/HTTPS} & \guia{El lote se almacena localmente y se sincroniza cuando se recupera la conexión} & \guia{Los centros sufren cortes de internet de 10 a 40 minutos y se registran 3000 lotes diarios en cosecha} \\
+		2. Se solicita el certificado al servicio externo & \guia{Asíncrona desde el monolito} & \guia{RabbitMQ (AMQP)} & \guia{La solicitud permanece pendiente y se realiza reintentos controlados} & \guia{El servicio externo tarda hasta 30 segundos y actualmente bloquea los registros de pagos.} \\
+		3. Un comprador consulta el estado de su lote & \guia{Síncrona} & \guia{REST/HTTPS} & \guia{Se informa que el serveicio no está disponible, sin afectar al monolito} & \guia{El comprador necesita una respuesta inmediata y las consultas masivas no deben afectar al registro de lotes} \\
+		4. Al aprobarse la calidad, se genera el pago & \guia{Síncrona interna} & \guia{Invocación directa entre módulos y transacción MySQL} & \guia{Se revierte la transacción si falla y se permite reintentar la operación} & \guia{Ambos módulos permanecen juntos para mantener la conssitencia de los pagos y reducir la complejidad para los cuatro desarrolladores.} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -210,8 +201,9 @@
 \end{respuesta}
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
-	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes / registro de eventos / ambos.}\\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{...}
+	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes.}\\
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{Elijo RabbitMQ para CacaoTrack por lo que necesita procesar solicitudes de certificados y distribuir actualizaciones de lotes de manera confiable, sin bloquear las operaciones principales.}
+    \textbf{Orden }
 	\vspace{1.2cm}
 \end{respuesta}
 
