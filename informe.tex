@@ -203,7 +203,9 @@
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
 	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes.}\\
 	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{Elijo RabbitMQ para CacaoTrack por lo que necesita procesar solicitudes de certificados y distribuir actualizaciones de lotes de manera confiable, sin bloquear las operaciones principales.}
-    \textbf{Orden }
+    \guia{Orden de los mensajes se utilizará para las colas específicas y versiones de los registros para controlar el ordden de las actualizaciones de cada lote.
+    No hay una petición explícita de reproducir todo el historial de eventos, los registros históricos se conservarán en MySQL.
+    Para los costos de operación RabbitMQ es mejor para la carga de 3000 lotes diarios y evita introducir la complejidad de por ejemplo utilizar Kafka.}
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -216,21 +218,22 @@
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
 		\midrule
-		\guia{...} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		\guia{Monolito modular PHP} & \guia{S1} & \guia{Operacional y privada} & \guia{no} & \guia{Centraliza el registro de lotes, calidad y pagos} \\
+		\guia{MySQL principal} & \guia{S1} & \guia{Operacional} & \guia{Sí} & \guia{Conserva los datos de las operaciones principales} \\
+		\guia{Portal de compradores} & \guia{S2} & \guia{Portal y privada} & \guia{No} & \guia{Aísla las consultas de compradores de las operaciones principales} \\
+		\guia{MySQL de lectura} & \guia{S2} & \guia{Portal} & \guia{Sí} & \guia{Permite consultar los lotes sin sobrecarga la base de datos principal} \\
+        \guia{Servicio de certificados} & \guia{S3} & \guia{Mensajería y salida a internet} & \guia{No} & \guia{Procesa las solicitudes externas sin bloquear los pagos} \\
+        \guia{RabbitMQ} & \guia{S3} & \guia{Mensajería y privada} & \guia{Sí} & \guia{Gestiona los mensajes pendientes y permite desacoplar los servicios.} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
-	\guia{Agregue las filas que necesite.}
 \end{respuesta}
 
 \begin{respuesta}[d.2 -- Justificación]
-	\textbf{Cómo evito que el portal afecte al registro de lotes:} \guia{...}
+	\textbf{Cómo evito que el portal afecte al registro de lotes:} \guia{El portal de compradores se ejecutará en el servidor 2, separado del monolito modular ubicado en el servidor 1. Además, tendrá una base de datos de lectura independiente, actualizada mediante eventos enviados por RabbitMQ. De esta manera cuando muchos compradores consulten el estado de sus lotes utilizará los recursos del servidor 2 sin sobrecargar directamente el servidor principal permitiendo mantener el registro de los 3000 lotes diarios durante la temporada de cosecha.}
 	\vspace{0.8cm}
 
-	\textbf{Cómo actualizo un servicio sin perder datos:} \guia{...}
+	\textbf{Cómo actualizo un servicio sin perder datos:} \guia{Cada componente se ejecutará en un contenedor Docker independiente, permitiendo actualizar un servicio sin detener los demás componentes del sistema. Para las bases de datos utilizarán volúmenes persistentes para conservar la información aunque sus contenedores sean elininados o reemplazados, también se realizarán copias de seguridad antes de las actualizaciones y se utilizarán mensajes pesistentes y confirmaciones de procesamiento.}
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -238,14 +241,14 @@
 \inciso{e}{0,5/10, Unidad I} Cuando un centro de acopio pierde el internet durante 40 minutos, el sistema queda dividido en dos partes que no se comunican. Decide qué debe priorizar el sistema en ese momento: \textbf{seguir registrando lotes}, aunque la sede central vea datos desactualizados (disponibilidad), o \textbf{rechazar registros} hasta que vuelva la conexión (consistencia). Justifica tu decisión con el modelo CAP. Explica cómo se pondrían de acuerdo los datos cuando vuelva la conexión, por ejemplo qué pasa si el mismo lote se registró dos veces.
 
 \begin{respuesta}[e -- Decisión según el modelo CAP]
-	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP) / consistencia (CP).}\\
-	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{...}
+	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP).}\\
+	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{Cuando ocurre una partición de red en un sistema distribuido se debe elegir entre garantizar la consistencia inmediata o mantener la disponibilidad de las operaciones afectadas. Para CacaoTrack se prioriza la disponibilidad del registro de lotes, debido a que los cincos centros de acopio rurales sufren cortes de internet de entre 10 y 40 minutos varias veces al día. Rechazar registros durantees estos períodos afectaría directamente las actividades de los productores, especialmente durante la temporada de cosecha, cuando se registran aproximadamente 3000 lotes diarios.}
 	\vspace{1.0cm}
 
-	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{...}
+	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{El sistema deberá de realizar algunos procedimientos como la recuperación de lotes pendientes almacenados en la base de datos local de MySQL, enviar los registros al monolito modular mediante REST/HTTPS/, validar los identificadores, versiones y datos de cada lote recibido, registrar los lotes nuevo en la base de datos principal y detectar los posibles conflictos, confirmar que los regustros fueron almacenados correctamente y publicar mediante eventos de RabbitMQ para actualizar la base de datos de lectura del portal de compradores}
 	\vspace{1.0cm}
 
-	\textbf{Cómo evito que un lote quede registrado dos veces:} \guia{...}
+	\textbf{Cómo evito que un lote quede registrado dos veces:} \guia{Por medio de identificadores únicos universal llamados UUID, que se los genera en el momento en el que se registra en el centro de acopio incluso cuando no eista una conexión a internet. Habrá que ajustarse la base de datos principal para que tenga una restricción de unicidad sobre estte identificador y servicio de registro implementará operaciones idempotentes, si un centro envía varias veces el mismo registro debido a una falla de conexión, el sistema reconocerá su identificador y no creará un nuevo lote, es posible que un mismo lote físico registra independientemente con dos UUID diferentes, se utilizará adicionalmente un código único de trazabilidad del lote para detectar el duplicado, si existen adtos contradictorios se marcará el conflicto para su revisión evitando sobrescribir información automáticamente.}
 	\vspace{0.8cm}
 \end{respuesta}
 
