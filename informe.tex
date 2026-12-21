@@ -1,4 +1,3 @@
-
 % ============================================================
 % Examen Unidades I y II - Aplicaciones Distribuidas (ISR-701)
 % PLANTILLA DE RESPUESTA DEL ESTUDIANTE - Pregunta 1 (ejemplo)
@@ -83,10 +82,10 @@
 \renewcommand{\arraystretch}{1.5}
 \begin{tabularx}{\linewidth}{@{}L{3.6cm}Y@{}}
 	\toprule
-	\textbf{Estudiante:} & \guia{Apellidos y nombres} \\
-	\textbf{Cédula:} & \guia{0000000000} \\
-	\textbf{Paralelo:} & \guia{A / B} \\
-	\textbf{Fecha:} & \guia{dd/mm/aaaa} \\
+	\textbf{Estudiante:} & \guia{Giraldo Cagua Diego José} \\
+	\textbf{Cédula:} & \guia{1206748210} \\
+	\textbf{Paralelo:} & \guia{A} \\
+	\textbf{Fecha:} & \guia{21/12/2026} \\
 	\textbf{Docente:} & Gleiston Cicerón Guerrero Ulloa \\
 	\bottomrule
 \end{tabularx}
@@ -130,7 +129,7 @@
 		\toprule
 		\textbf{Criterio del caso} & \textbf{Monolito modular} & \textbf{SOA (servicios)} & \textbf{Microservicios síncronos} & \textbf{Microservicios con cola de mensajes} \\
 		\midrule
-		Portal lento que bloquea el registro de lotes & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Portal lento que bloquea el registro de lotes & \guia{El problema persiste porque se siguen compartiendo los recursos para los diferentes procesos} & \guia{Se resolvería con un servicio de consulta con una copia aislada en caso de colpasos seguir mostrando la información} & \guia{Resuelve el problema moviendo el portal y la base de lectura en otro host} & \guia{Se podría resolver haciendo que el portal lea una copia alimentada por las colas que llegan} \\
 		Servicio de certificados que tarda 30 s & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
 		Cortes de internet de 10 a 40 min & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
 		Actualizar sin detener el sistema & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
